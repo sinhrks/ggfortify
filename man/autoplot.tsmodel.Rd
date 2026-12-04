@@ -7,6 +7,7 @@
 \alias{autoplot.nnetar}
 \alias{autoplot.HoltWinters}
 \alias{autoplot.fGARCH}
+\alias{autoplot.dlmFiltered}
 \title{Autoplot time series models (like AR, ARIMA)}
 \usage{
 \method{autoplot}{tsmodel}(

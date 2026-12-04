@@ -289,9 +289,11 @@ autoplot.irts <- autoplot.ts
 #' @param is.date Logical frag indicates whether the \code{stats::ts} is date or not.
 #' If not provided, regard the input as date when the frequency is 4 or 12.
 #' @param ts.connect Logical frag indicates whether connects original time-series and predicted values
+#' @details For a univariate \code{dlmFiltered} model, fitted values are the
+#' first filtered state component at each observation time.
 #' @return data.frame
 #' @aliases fortify.ar fortify.Arima fortify.fracdiff
-#' fortify.nnetar fortify.HoltWinters fortify.fGARCH
+#' @aliases fortify.nnetar fortify.HoltWinters fortify.fGARCH fortify.dlmFiltered
 #' @examples
 #' \dontrun{
 #' fortify(stats::ar(AirPassengers))
@@ -359,6 +361,19 @@ fortify.tsmodel <- function(model, data = NULL,
       pred$lower <- pred$Predicted - predict$meanError
       pred$upper <- pred$Predicted + predict$meanError
     }
+  } else if (is(model, 'dlmFiltered')) {
+    observed <- stats::as.ts(model$y)
+    if (NCOL(observed) != 1L) {
+      stop('dlmFiltered models must have a univariate observation series.')
+    }
+    states <- model$m
+    # The first row is the initial state, before the first observation.
+    level <- if (is.matrix(states)) states[-1L, 1L] else states[-1L]
+    fitted <- stats::ts(level, start = stats::start(observed),
+                        frequency = stats::frequency(observed))
+    d <- ggplot2::fortify(observed, is.date = is.date)
+    fit <- ggplot2::fortify(fitted, data.name = 'Fitted', is.date = is.date)
+    resid <- ggplot2::fortify(observed - fitted, data.name = 'Residuals', is.date = is.date)
   } else if (is(model, 'KFS')) {
     d <- ggplot2::fortify(model$model$y, is.date = is.date)
     m <- model$alphahat
@@ -437,6 +452,7 @@ fortify.KFS <- fortify.tsmodel
 #' @param ... Keywords passed to \code{autoplot.ts}
 #' @return ggplot
 #' @aliases autoplot.ar autoplot.fracdiff autoplot.nnetar autoplot.HoltWinters autoplot.fGARCH
+#' @aliases autoplot.dlmFiltered
 #' @examples
 #' \dontrun{
 #' d.ar <- stats::ar(AirPassengers)

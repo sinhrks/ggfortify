@@ -8,6 +8,7 @@
 \alias{fortify.nnetar}
 \alias{fortify.HoltWinters}
 \alias{fortify.fGARCH}
+\alias{fortify.dlmFiltered}
 \title{Convert time series models (like AR, ARIMA) to \code{data.frame}}
 \usage{
 \method{fortify}{tsmodel}(
@@ -39,6 +40,10 @@ data.frame
 }
 \description{
 Convert time series models (like AR, ARIMA) to \code{data.frame}
+}
+\details{
+For a univariate \code{dlmFiltered} model, fitted values are the
+first filtered state component at each observation time.
 }
 \examples{
 \dontrun{
