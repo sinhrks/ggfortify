@@ -379,7 +379,12 @@ setMethod('print', 'ggmultiplot',
   function(x) {
     layout <- get.layout(length(x@plots), x@ncol, x@nrow)
     args <- c(x@plots, list(ncol = ncol(layout), nrow = nrow(layout)))
-    do.call(gridExtra::grid.arrange, args)
+    grob <- do.call(gridExtra::grid.arrange, args)
+    if ('set_last_plot' %in% getNamespaceExports('ggplot2')) {
+      # Older ggsave() methods inspect the plot's theme via `$`.
+      getExportedValue('ggplot2', 'set_last_plot')(grob)
+    }
+    invisible(grob)
 })
 
 #' Generic show function for \code{ggmultiplot}
