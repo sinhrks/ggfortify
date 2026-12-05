@@ -450,6 +450,10 @@ fortify.KFS <- fortify.tsmodel
 #' @param predict.shape point shape for predicted time-series
 #' @inheritParams plot_confint
 #' @param ... Keywords passed to \code{autoplot.ts}
+#' @param conf.int.value Coverage probability for normal prediction intervals
+#'   from \code{predict()} on AR or ARIMA models. The default \code{NULL}
+#'   uses one prediction standard error on each side. Other prediction methods
+#'   retain the bounds supplied with their predictions.
 #' @return ggplot
 #' @aliases autoplot.ar autoplot.fracdiff autoplot.nnetar autoplot.HoltWinters autoplot.fGARCH
 #' @aliases autoplot.dlmFiltered
@@ -459,6 +463,9 @@ fortify.KFS <- fortify.tsmodel
 #' autoplot(d.ar)
 #' autoplot(d.ar, predict = predict(d.ar, n.ahead = 5))
 #' autoplot(stats::arima(UKgas), data = UKgas)
+#' d.arima <- stats::arima(UKgas)
+#' autoplot(d.arima, data = UKgas, predict = predict(d.arima, n.ahead = 5),
+#'          conf.int.value = 0.99)
 #' autoplot(forecast::arfima(AirPassengers))
 #' autoplot(forecast::nnetar(UKgas), is.date = FALSE)
 #'
@@ -482,7 +489,18 @@ autoplot.tsmodel <- function(object, data = NULL,
                              conf.int = TRUE,
                              conf.int.colour = '#0000FF', conf.int.linetype = 'none',
                              conf.int.fill = '#000000', conf.int.alpha = 0.3,
-                             ...) {
+                             ..., conf.int.value = NULL) {
+  if (!is.null(predict) && !is.null(conf.int.value) &&
+      (is(object, 'Arima') || is(object, 'ar'))) {
+    if (length(conf.int.value) != 1L || !is.numeric(conf.int.value) ||
+        is.complex(conf.int.value) || !is.finite(conf.int.value) ||
+        conf.int.value <= 0 || conf.int.value >= 1) {
+      stop('`conf.int.value` must be a single finite number strictly between 0 and 1.',
+           call. = FALSE)
+    }
+    multiplier <- stats::qnorm((1 - conf.int.value) / 2, lower.tail = FALSE)
+    predict$se <- predict$se * multiplier
+  }
   fcol <- ifelse(is(object, 'HoltWinters'), 'xhat', 'Fitted')
   plot.data <- ggplot2::fortify(object, predict = predict,
                                 data = data, is.date = is.date)
@@ -495,7 +513,7 @@ autoplot.tsmodel <- function(object, data = NULL,
                    ts.linetype = fitted.linetype, ts.alpha = fitted.alpha,
                    ts.fill = fitted.fill, ts.shape = fitted.shape)
   if (!is.null(predict)) {
-    predict.data <- dplyr::filter_(plot.data, '!is.na(Predicted)')
+    predict.data <- plot.data[!is.na(plot.data$Predicted), , drop = FALSE]
     p <- autoplot.ts(predict.data, columns = 'Predicted', p = p,
                      ts.geom = predict.geom,
                      ts.colour = predict.colour, ts.size = predict.size,
