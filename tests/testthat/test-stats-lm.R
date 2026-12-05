@@ -610,13 +610,33 @@ test_that('autoplot.lm works with characters', {
   if (utils::packageVersion("ggplot2") >= "2.3.0") expect_equal(p[[5]]$mapping$x, quo(.data[['.nf']]))
 })
 
-test_that('autoplot.lm can be used in ggsave()', {
-  skip_on_cran()
-  skip_on_travis()
-  p <- autoplot(lm(Petal.Width~Petal.Length, data = iris), size = 5)
-  # ggsave(p, file='temp.png', h = 6, w = 6, units = "in", dpi = 300)
-  # expect_true(file.exists('temp.png'))
-  # unlink('temp.png')
+test_that('ggsave uses the last printed diagnostic grid', {
+  if (!'set_last_plot' %in% getNamespaceExports('ggplot2')) {
+    skip('ggplot2 does not export set_last_plot()')
+  }
+
+  local({
+    previous_plot <- ggplot2::last_plot()
+    set_last_plot <- getExportedValue('ggplot2', 'set_last_plot')
+    output <- tempfile(fileext = '.pdf')
+    grDevices::pdf(NULL)
+    on.exit({
+      grDevices::dev.off()
+      set_last_plot(previous_plot)
+      unlink(output)
+    })
+
+    p <- autoplot(lm(mpg ~ wt, data = mtcars), which = 1:4) + ggplot2::theme_bw()
+    printed <- withVisible(print(p))
+    expect_s3_class(printed$value, 'gtable')
+    expect_false(printed$visible)
+    expect_identical(ggplot2::last_plot(), printed$value)
+
+    ggplot2::ggsave(output, width = 6, height = 5)
+    expect_true(file.size(output) > 0)
+    expect_identical(ggplot2::last_plot(), printed$value)
+    expect_s3_class(print(p), 'gtable')
+  })
 })
 
 test_that('fortify.lm works with AsIs response', {
