@@ -35,7 +35,8 @@
   conf.int.linetype = "none",
   conf.int.fill = "#000000",
   conf.int.alpha = 0.3,
-  ...
+  ...,
+  conf.int.value = NULL
 )
 }
 \arguments{
@@ -90,6 +91,11 @@ If not provided, regard the input as date when the frequency is 4 or 12}
 \item{conf.int.alpha}{alpha for confidence intervals}
 
 \item{...}{Keywords passed to \code{autoplot.ts}}
+
+\item{conf.int.value}{Coverage probability for normal prediction intervals
+from \code{predict()} on AR or ARIMA models. The default \code{NULL}
+uses one prediction standard error on each side. Other prediction methods
+retain the bounds supplied with their predictions.}
 }
 \value{
 ggplot
@@ -103,6 +109,9 @@ d.ar <- stats::ar(AirPassengers)
 autoplot(d.ar)
 autoplot(d.ar, predict = predict(d.ar, n.ahead = 5))
 autoplot(stats::arima(UKgas), data = UKgas)
+d.arima <- stats::arima(UKgas)
+autoplot(d.arima, data = UKgas, predict = predict(d.arima, n.ahead = 5),
+         conf.int.value = 0.99)
 autoplot(forecast::arfima(AirPassengers))
 autoplot(forecast::nnetar(UKgas), is.date = FALSE)
 

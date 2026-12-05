@@ -1,5 +1,32 @@
 context('test base_ts')
 
+test_that('ARIMA plots use the requested prediction interval coverage', {
+  series <- datasets::Nile
+  model <- stats::arima(series, order = c(1, 0, 0))
+  prediction <- stats::predict(model, n.ahead = 4)
+  predicted <- as.numeric(prediction$pred)
+  se <- as.numeric(prediction$se)
+
+  plot.prediction <- function(...) {
+    autoplot(model, data = series, predict = prediction, is.date = FALSE, ...)
+  }
+  ribbon <- function(plot) {
+    layers <- ggplot2::ggplot_build(plot)$data
+    Filter(function(layer) all(c('ymin', 'ymax') %in% names(layer)), layers)
+  }
+
+  default <- ribbon(plot.prediction())[[1L]]
+  wide <- ribbon(plot.prediction(conf.int.value = 0.99))[[1L]]
+  multiplier <- stats::qnorm(0.995)
+  expect_equal(tail(default$ymin, length(se)), predicted - se)
+  expect_equal(tail(default$ymax, length(se)), predicted + se)
+  expect_equal(tail(wide$ymin, length(se)), predicted - multiplier * se)
+  expect_equal(tail(wide$ymax, length(se)), predicted + multiplier * se)
+  expect_equal(as.numeric(prediction$se), se)
+  expect_length(ribbon(plot.prediction(conf.int = FALSE, conf.int.value = 0.99)), 0L)
+  expect_error(plot.prediction(conf.int.value = 1), 'strictly between 0 and 1')
+})
+
 test_that('fortify.ts works for timeserieses', {
   skip_on_cran()
   skip_on_travis()
