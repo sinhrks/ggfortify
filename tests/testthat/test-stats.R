@@ -915,3 +915,72 @@ test_that('autoplot.spec works', {
   expect_equal(sum(fortify(result)[1]), 1500, tolerance = 0.01)
   expect_equal(sum(fortify(result)[2]), 684799.7, tolerance = 0.01)
 })
+
+test_that('fortify.lda returns MASS discriminant scores and projected data', {
+  skip_if_not_installed('MASS')
+  fit <- MASS::lda(Species ~ ., data = iris)
+  scores <- as.data.frame(stats::predict(fit)$x)
+  expect_equal(ggplot2::fortify(fit), scores)
+
+  observations <- iris[c(52, 4), ]
+  observations$LD1 <- -100
+  fortified <- ggplot2::fortify(fit, data = observations)
+  expected <- as.data.frame(stats::predict(fit, newdata = observations)$x)
+  expect_equal(fortified[names(expected)], expected)
+  expect_identical(fortified$Species, observations$Species)
+  expect_identical(rownames(fortified), rownames(observations))
+
+  predictors <- as.matrix(iris[-5])
+  matrix.fit <- MASS::lda(predictors, iris$Species)
+  fortified <- ggplot2::fortify(matrix.fit, data = predictors)
+  expect_equal(unname(as.matrix(fortified[names(scores)])),
+               unname(as.matrix(scores)))
+})
+
+test_that('autoplot.lda selects discriminants and uses the model coefficients', {
+  skip_if_not_installed('MASS')
+  fit <- MASS::lda(Species ~ ., data = iris)
+  plot <- ggplot2::autoplot(fit, x = 2, y = 1, data = iris,
+                            colour = 'Species', loadings = TRUE)
+  layers <- ggplot2::ggplot_build(plot)$data
+  scores <- stats::predict(fit)$x
+  expect_equal(layers[[1]]$x, unname(scores[, 'LD2']))
+  expect_equal(layers[[1]]$y, unname(scores[, 'LD1']))
+  expect_identical(plot$labels$x, 'LD2')
+  expect_identical(plot$labels$y, 'LD1')
+  expect_equal(length(unique(layers[[1]]$colour)), 3)
+  arrow.scale <- layers[[2]]$xend[1] / fit$scaling[1, 'LD2']
+  expect_true(is.finite(arrow.scale) && arrow.scale > 0)
+  expect_equal(layers[[2]]$xend, unname(fit$scaling[, 'LD2']) * arrow.scale)
+  expect_equal(layers[[2]]$yend, unname(fit$scaling[, 'LD1']) * arrow.scale)
+  expect_error(ggplot2::autoplot(fit, x = 3), 'Select distinct linear discriminants')
+})
+
+test_that('autoplot.lda handles models with one discriminant', {
+  skip_if_not_installed('MASS')
+  observations <- droplevels(iris[1:100, ])
+  fit <- MASS::lda(Species ~ ., data = observations)
+  observations$baseline <- seq_len(nrow(observations))
+  plot <- ggplot2::autoplot(fit, data = observations, loadings = TRUE)
+  layers <- ggplot2::ggplot_build(plot)$data
+  expect_equal(layers[[1]]$x, unname(stats::predict(fit)$x[, 'LD1']))
+  expect_true(all(layers[[1]]$y == 0))
+  expect_true(all(is.finite(layers[[2]]$xend)))
+  expect_true(all(layers[[2]]$yend == 0))
+  expect_identical(plot$data$baseline, observations$baseline)
+  expect_identical(plot$labels$x, 'LD1')
+  expect_identical(plot$labels$y, '')
+  expect_error(ggplot2::autoplot(fit, y = 2), 'Select distinct linear discriminants')
+})
+
+test_that('LDA methods find local matrix training data when omitted', {
+  skip_if_not_installed('MASS')
+  local({
+    training <- as.matrix(iris[1:100, -5])
+    fit <- MASS::lda(training, droplevels(iris$Species[1:100]))
+    expected <- as.data.frame(stats::predict(fit)$x)
+    expect_equal(ggplot2::fortify(fit), expected)
+    built <- ggplot2::ggplot_build(ggplot2::autoplot(fit))$data[[1L]]
+    expect_equal(built$x, expected$LD1)
+  })
+})

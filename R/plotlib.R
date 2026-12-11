@@ -633,8 +633,16 @@ ggbiplot <- function(plot.data, loadings.data = NULL,
   }
   if (loadings && !is.null(loadings.data)) {
 
-    scaler <- min(max(abs(plot.data[, 1L])) / max(abs(loadings.data[, 1L])),
-                  max(abs(plot.data[, 2L])) / max(abs(loadings.data[, 2L])))
+    loading.max <- vapply(loadings.data[, 1L:2L], function(x) max(0, abs(x), na.rm = TRUE),
+                          numeric(1))
+    score.max <- vapply(plot.data[, 1L:2L], function(x) max(0, abs(x), na.rm = TRUE),
+                        numeric(1))
+    nonzero.axes <- loading.max > 0
+    scaler <- if (any(nonzero.axes)) {
+      min(score.max[nonzero.axes] / loading.max[nonzero.axes])
+    } else {
+      0
+    }
 
     loadings.columns <- colnames(loadings.data)
     loadings.mapping <- ggplot2::aes(x = 0, y = 0,
