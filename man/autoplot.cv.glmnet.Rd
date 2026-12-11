@@ -84,7 +84,7 @@ ggplot
 Autoplot \code{glmnet::cv.glmnet}
 }
 \examples{
-if (requireNamespace("survival", quietly = TRUE)) {
+if (requireNamespace("glmnet", quietly = TRUE)) {
   autoplot(glmnet::cv.glmnet(data.matrix(Orange[-3]), data.matrix(Orange[3])))
 }
 }

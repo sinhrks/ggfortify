@@ -94,7 +94,7 @@ autoplot.glmnet <- function (object,
 #' @inheritParams fortify_base
 #' @return data.frame
 #' @examples
-#' if (requireNamespace("survival", quietly = TRUE)) {
+#' if (requireNamespace("glmnet", quietly = TRUE)) {
 #'   fortify(glmnet::cv.glmnet(data.matrix(Orange[-3]), data.matrix(Orange[3])))
 #' }
 #' @export
@@ -115,7 +115,7 @@ fortify.cv.glmnet <- function(model, data = NULL, ...) {
 #' @param ... other arguments passed to methods
 #' @return ggplot
 #' @examples
-#' if (requireNamespace("survival", quietly = TRUE)) {
+#' if (requireNamespace("glmnet", quietly = TRUE)) {
 #'   autoplot(glmnet::cv.glmnet(data.matrix(Orange[-3]), data.matrix(Orange[3])))
 #' }
 #' @export
