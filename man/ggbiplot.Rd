@@ -64,7 +64,9 @@ ggbiplot(
 
 \item{loadings.data}{data.frame}
 
-\item{colour}{colour}
+\item{colour}{A fixed colour, a column name in \code{plot.data}, or a numeric
+or factor vector with one value per row to map to the colour scale.
+Use \code{I()} to supply a vector of fixed numeric colour indices.}
 
 \item{size}{size}
 

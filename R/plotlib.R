@@ -479,7 +479,9 @@ autoplot.ggmultiplot <- function(object, ...) {
 #'
 #' @param plot.data data.frame
 #' @param loadings.data data.frame
-#' @param colour colour
+#' @param colour A fixed colour, a column name in `plot.data`, or a numeric
+#'   or factor vector with one value per row to map to the colour scale.
+#'   Use `I()` to supply a vector of fixed numeric colour indices.
 #' @param size size
 #' @param linetype line type
 #' @param alpha alpha
@@ -587,6 +589,18 @@ ggbiplot <- function(plot.data, loadings.data = NULL,
     } else {
       warning("both 'loadings.label.colour=' and 'loadings.label.color=' found, ignoring 'loadings.label.color='")
     }
+  }
+
+  if (inherits(colour, 'AsIs')) {
+    colour <- unclass(colour)
+  } else if ((is.numeric(colour) || is.factor(colour)) &&
+             is.null(dim(colour)) && length(colour) > 1L) {
+    if (length(colour) != nrow(plot.data)) {
+      stop("'colour' must have one value per row of plot.data")
+    }
+    colour.column <- utils::tail(make.unique(c(names(plot.data), 'colour')), 1L)
+    plot.data[[colour.column]] <- colour
+    colour <- colour.column
   }
 
   plot.columns <- colnames(plot.data)
