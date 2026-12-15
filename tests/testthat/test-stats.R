@@ -672,6 +672,52 @@ test_that('autoplot.prcomp works for iris without scale', {
   expect_equal(ld$alpha, rep(0.2, 6))
 })
 
+test_that('autoplot.prcomp maps external colour vectors', {
+  obj <- stats::prcomp(iris[-5])
+  species <- as.numeric(iris$Species)
+  data <- transform(iris, colour = 'red')
+  p <- ggplot2::autoplot(obj, data = data, colour = species,
+                         environment = environment())
+  expected <- ggplot2::autoplot(
+    obj, data = transform(data, species = species), colour = 'species'
+  )
+
+  built <- ggplot2::ggplot_build(p)
+  expected <- ggplot2::ggplot_build(expected)
+  expect_equal(built$data[[1]]$colour, expected$data[[1]]$colour)
+  expect_equal(built$plot$scales$get_scales('colour')$get_labels(),
+               expected$plot$scales$get_scales('colour')$get_labels())
+  expect_identical(p$data$colour, data$colour)
+
+  p <- ggplot2::autoplot(obj, color = iris$Species, label = TRUE,
+                         frame = TRUE)
+  expected <- ggplot2::autoplot(obj, data = iris, colour = 'Species',
+                                label = TRUE, frame = TRUE)
+  expect_equal(ggplot2::ggplot_build(p)$data,
+               ggplot2::ggplot_build(expected)$data)
+})
+
+test_that('autoplot.prcomp preserves fixed colours', {
+  obj <- stats::prcomp(iris[-5])
+  colours <- rep(c('red', 'blue'), length.out = nrow(iris))
+
+  p <- ggplot2::autoplot(obj, colour = colours)
+  expect_identical(ggplot2::layer_data(p)$colour, colours)
+
+  p <- ggplot2::autoplot(obj, colour = 'red')
+  expect_identical(ggplot2::layer_data(p)$colour, rep('red', nrow(iris)))
+
+  indices <- as.numeric(iris$Species)
+  p <- ggplot2::autoplot(obj, colour = I(indices))
+  expect_identical(ggplot2::layer_data(p)$colour, indices)
+})
+
+test_that('autoplot.prcomp requires a mapped colour value for each row', {
+  obj <- stats::prcomp(iris[-5])
+  expect_error(ggplot2::autoplot(obj, colour = c(1, 2)),
+               "'colour' must have one value per row of plot.data", fixed = TRUE)
+})
+
 test_that('autoplot.prcomp works for USArrests', {
 
   # fails on CRAN SPARC because components are inversed.
