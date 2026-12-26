@@ -2,6 +2,7 @@
 
 * Removed ggplot2 deprecation warnings from `autoplot.lm()` and `autoplot.glm()` (#263).
 * `ggsave()` now defaults to the whole printed `ggmultiplot` with ggplot2 3.0.0 or later (#226).
+* Fixed `autoplot()` and `fortify()` for `survfit()` results of a Cox model with several rows in `newdata`; each row is now one curve.
 
 ## ggfortify 0.4.24
 

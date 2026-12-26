@@ -18,6 +18,25 @@
 #' @export
 fortify.survfit <- function(model, data = NULL, surv.connect = FALSE,
                             fun = NULL, ...) {
+  # survfit() of a Cox model with several rows in `newdata` holds one column
+  # per row: fortify each curve and label it in `strata`
+  if (!inherits(model, 'survfitms') && is.matrix(model$surv)) {
+    curves <- colnames(model$surv)
+    d <- lapply(seq_along(curves), function(i) {
+      curve <- if ('strata' %in% names(model)) model[, i] else model[i]
+      d <- fortify.survfit(curve, surv.connect = surv.connect, fun = fun)
+      d$strata <- if ('strata' %in% names(d)) {
+        paste(d$strata, curves[i], sep = ', ')
+      } else {
+        curves[i]
+      }
+      d
+    })
+    d <- do.call(rbind, d)
+    d$strata <- factor(d$strata, levels = unique(d$strata))
+    return(d)
+  }
+
   if (inherits(model, 'survfitms')) {
     d <- data.frame(time = model$time,
                     n.risk = c(model$n.risk),
