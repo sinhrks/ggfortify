@@ -24,18 +24,17 @@ fortify.survfit <- function(model, data = NULL, surv.connect = FALSE,
                     n.event = c(model$n.event),
                     n.censor = c(model$n.censor),
                     pstate = c(model$pstate),
-                    std.err = c(model$std.err),
-                    upper = c(model$upper),
-                    lower = c(model$lower))
+                    std.err = c(model$std.err))
   } else {
     d <- data.frame(time = model$time,
                     n.risk = model$n.risk,
                     n.event = model$n.event,
                     n.censor = model$n.censor,
-                    std.err = model$std.err,
-                    upper = model$upper,
-                    lower = model$lower)
+                    std.err = model$std.err)
   }
+  # NULL with conf.type = 'none': the columns are then left out
+  d$upper <- c(model$upper)
+  d$lower <- c(model$lower)
   
   if (inherits(model, 'survfit.cox')) {
     d <- cbind_wraps(d, data.frame(surv = model$surv, cumhaz = model$cumhaz))
@@ -75,12 +74,12 @@ fortify.survfit <- function(model, data = NULL, surv.connect = FALSE,
     # cumhaz is for survfit.cox cases
     base[intersect(c('time', 'n.event', 'n.censor', 'std.err', 'cumhaz'), colnames(base))] <- 0
     if ('pstate' %in% colnames(d)) {
-      base[c('pstate', 'upper', 'lower')] <- 0
+      base[intersect(c('pstate', 'upper', 'lower'), colnames(d))] <- 0
     } else {
-      base[c('surv', 'upper', 'lower')] <- 1.0
+      base[intersect(c('surv', 'upper', 'lower'), colnames(d))] <- 1.0
     }
     if ('event' %in% colnames(d)) {
-     base[base$event == 'any', c('pstate', 'upper', 'lower')] <- 1.0
+     base[base$event == 'any', intersect(c('pstate', 'upper', 'lower'), colnames(d))] <- 1.0
     }
     rownames(base) <- NULL
     d <- rbind(base, d)
@@ -101,8 +100,10 @@ fortify.survfit <- function(model, data = NULL, surv.connect = FALSE,
       stop("Invalid 'fun' argument")
     }
     d$surv <- fun(d$surv)
-    d$upper <- fun(d$upper)
-    d$lower <- fun(d$lower)
+    if (!is.null(d$upper)) {
+      d$upper <- fun(d$upper)
+      d$lower <- fun(d$lower)
+    }
   }
 
   d <- d[, intersect(c(
@@ -273,6 +274,10 @@ autoplot.survfit <- function(object, fun = NULL,
     conf.int.geom <- 'step'
   } else {
     conf.int.geom <- 'line'
+  }
+  # survfit(conf.type = 'none') has no limits to draw
+  if (is_derived_from(object, 'survfit') && !'upper' %in% colnames(plot.data)) {
+    conf.int <- FALSE
   }
   p <- plot_confint(p, data = plot.data,
                     conf.int = conf.int, conf.int.geom = conf.int.geom,

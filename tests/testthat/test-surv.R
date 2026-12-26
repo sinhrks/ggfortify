@@ -362,3 +362,22 @@ test_that('n.risk at time == 0 is correct in fortify.survfit(*, surv.connect = T
   fitMS_gg <- fitMS_gg[fitMS_gg$time == 0, "n.risk"]
   expect_equal(fitMS_surv, fitMS_gg)
 })
+
+test_that('fortify and autoplot handle survfit with conf.type = "none"', {
+  skip_if_not_installed("survival")
+
+  fits <- list(
+    survival::survfit(survival::Surv(time, status) ~ sex, data = survival::lung,
+                      conf.type = "none"),
+    survival::survfit(survival::coxph(survival::Surv(time, status) ~ age,
+                                      data = survival::lung),
+                      conf.type = "none"))
+
+  for (fit in fits) {
+    d <- ggplot2::fortify(fit, surv.connect = TRUE, fun = "event")
+    expect_false(any(c("upper", "lower") %in% colnames(d)))
+    expect_equal(d$surv[d$time == 0][1], 0)
+    expect_no_error(ggplot2::ggplot_build(
+      ggplot2::autoplot(fit, surv.connect = TRUE)))
+  }
+})
