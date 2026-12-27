@@ -38,6 +38,21 @@ fortify.survfit <- function(model, data = NULL, surv.connect = FALSE,
   }
 
   if (inherits(model, 'survfitms')) {
+    if (surv.connect) {
+      connected <- survival::survfit0(model)
+      if (length(connected$time) > length(model$time) && !is.null(connected$lower)) {
+        # survfit0 inserts zero placeholders for multistate confidence limits.
+        added <- 1L
+        if (!is.null(model$strata)) {
+          first <- cumsum(c(1L, utils::head(connected$strata, -1L)))
+          added <- first[connected$strata > model$strata]
+        }
+        connected$lower[added, ] <- NA_real_
+        connected$upper[added, ] <- NA_real_
+      }
+      model <- connected
+      surv.connect <- FALSE
+    }
     d <- data.frame(time = model$time,
                     n.risk = c(model$n.risk),
                     n.event = c(model$n.event),
@@ -87,19 +102,9 @@ fortify.survfit <- function(model, data = NULL, surv.connect = FALSE,
     if ('strata' %in% colnames(d)) {
       base <- d[d$time == ave(d$time, d$strata, FUN = min), ]
     }
-    if ('event' %in% colnames(d)) {
-      base <- d[d$time == ave(d$time, d$event, FUN = min), ]
-    }
     # cumhaz is for survfit.cox cases
     base[intersect(c('time', 'n.event', 'n.censor', 'std.err', 'cumhaz'), colnames(base))] <- 0
-    if ('pstate' %in% colnames(d)) {
-      base[intersect(c('pstate', 'upper', 'lower'), colnames(d))] <- 0
-    } else {
-      base[intersect(c('surv', 'upper', 'lower'), colnames(d))] <- 1.0
-    }
-    if ('event' %in% colnames(d)) {
-     base[base$event == 'any', intersect(c('pstate', 'upper', 'lower'), colnames(d))] <- 1.0
-    }
+    base[intersect(c('surv', 'upper', 'lower'), colnames(d))] <- 1.0
     rownames(base) <- NULL
     d <- rbind(base, d)
   }
