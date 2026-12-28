@@ -52,7 +52,13 @@ test_that('autoplot.lm preserves diagnostics and supplied data', {
     expect_equal(plot.data$.cooksd, unname(stats::cooks.distance(model)))
     expect_equal(plot.data$.fitted, unname(stats::predict(model)))
     expect_equal(plot.data$.resid, unname(stats::residuals(model)))
-    expect_equal(plot.data$.stdresid, unname(stats::rstandard(model)))
+    expected <- if (inherits(model, 'glm')) {
+      stats::residuals(model, type = 'pearson') /
+        sqrt(summary(model)$dispersion * (1 - stats::hatvalues(model)))
+    } else {
+      stats::rstandard(model)
+    }
+    expect_equal(plot.data$.stdresid, unname(expected))
   }
 })
 
@@ -353,16 +359,17 @@ test_that('autoplot.lm works for binomial', {
     expect_true(is(p$layers[[4]]$geom, 'GeomBlank'))
     expect_true(is(p$layers[[5]]$geom, 'GeomText'))
 
+    pearson <- stats::rstandard(glm.out, type = 'pearson')
     ld1 <- head(ggplot2:::layer_data(p, 1))
     expect_sorted_equal(ld1$x, c(0.0417141770381, 0.0645018028661, 0.0423719600257, 0.0675630552621, 0.0612564434679, 0.0704890316373))
-    expect_sorted_equal(ld1$y, c(-1.263872692299, -2.105340961150, -1.914983130008, -0.833015273652, -1.027293345029, -0.166698855175))
+    expect_sorted_equal(ld1$y, unname(head(pearson)))
     ld2 <- head(ggplot2:::layer_data(p, 2))
     ld3 <- head(ggplot2:::layer_data(p, 3))
     ld4 <- head(ggplot2:::layer_data(p, 4))
     ld5 <- head(ggplot2:::layer_data(p, 5))
 
     expect_sorted_equal(ld5$x, c(0.0987328446734, 0.1069957513737, 0.0965342062351))
-    expect_sorted_equal(ld5$y, c(1.44049871978, 1.30959756960, -1.30015928340))
+    expect_sorted_equal(ld5$y, unname(pearson[c(10, 15, 17)]))
     expect_equal(ld5$label, c("10", "15", "17"))
   }
   p <- autoplot(glm.out, which = 5)

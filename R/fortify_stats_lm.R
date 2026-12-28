@@ -10,7 +10,11 @@ lm_diagnostics <- function(model, data = NULL) {
   data$.cooksd <- stats::cooks.distance(model, infl)
   data$.fitted <- stats::predict(model)
   data$.resid <- stats::resid(model)
-  data$.stdresid <- stats::rstandard(model, infl)
+  data$.stdresid <- if (inherits(model, 'glm')) {
+    stats::rstandard(model, infl, type = 'pearson')
+  } else {
+    stats::rstandard(model, infl)
+  }
   data
 }
 

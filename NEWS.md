@@ -1,6 +1,7 @@
 ## ggfortify 0.4.25
 
 * Removed ggplot2 deprecation warnings from `autoplot.lm()` and `autoplot.glm()` (#263).
+* The leverage plot for GLMs now consistently shows standardized Pearson residuals across R versions.
 * `ggsave()` now defaults to the whole printed `ggmultiplot` with ggplot2 3.0.0 or later (#226).
 
 ## ggfortify 0.4.24
