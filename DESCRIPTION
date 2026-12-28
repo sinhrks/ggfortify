@@ -52,6 +52,7 @@ Suggests:
     KFAS,
     knitr,
     lintr,
+    lme4,
     mapdata,
     markdown,
     MASS,
