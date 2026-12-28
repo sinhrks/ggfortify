@@ -272,6 +272,24 @@ test_that('fortify.survfit.cox works for lung', {
   expect_true(is(p, 'ggplot'))
 })
 
+test_that('survfit of a Cox model with several newdata rows has one curve per row', {
+  skip_if_not_installed("survival")
+  library(survival)
+  model <- coxph(Surv(time, status) ~ age + strata(sex), data = lung)
+  newdata <- data.frame(age = c(50, 70))
+  fortified <- ggplot2::fortify(survfit(model, newdata = newdata))
+
+  expect_identical(levels(fortified$strata), c('1, 1', '2, 1', '1, 2', '2, 2'))
+  second <- survfit(model, newdata = newdata[2, , drop = FALSE])
+  expect_equal(fortified$surv[fortified$strata %in% c('1, 2', '2, 2')],
+               unname(summary(second, censored = TRUE)$surv))
+
+  model <- coxph(Surv(time, status) ~ age, data = lung)
+  p <- ggplot2::autoplot(survfit(model, newdata = newdata))
+  built <- ggplot2::ggplot_build(p)
+  expect_length(unique(built$data[[1]]$group), 2)
+})
+
 test_that('fortify.aareg works for lung', {
   skip_if_not_installed("survival")
   library(survival)
