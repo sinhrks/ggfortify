@@ -5,6 +5,7 @@
 \alias{autoplot.prcomp}
 \alias{autoplot.princomp}
 \alias{autoplot.factanal}
+\alias{autoplot.lda}
 \title{Autoplot PCA-likes}
 \usage{
 \method{autoplot}{pca_common}(
@@ -20,13 +21,15 @@
 \arguments{
 \item{object}{PCA-like instance}
 
-\item{data}{Joined to fitting result if provided.}
+\item{data}{Joined to fitting result if provided. For an \code{lda} model,
+passed to \code{\link{fortify.lda}} to project the observations onto the discriminants.}
 
 \item{scale}{scaling parameter, disabled by 0}
 
-\item{x}{principal component number used in x axis}
+\item{x}{component number used in the x axis}
 
-\item{y}{principal component number used in y axis}
+\item{y}{component number used in the y axis. For an \code{lda} model with
+one discriminant, omitting \code{y} draws the points on a horizontal line.}
 
 \item{variance_percentage}{show the variance explained by the principal component?}
 
@@ -34,6 +37,10 @@
 }
 \description{
 Autoplot PCA-likes
+}
+\details{
+For an \code{lda} model, the axes show unscaled discriminant scores
+  without percentages. Optional loading arrows show discriminant coefficients.
 }
 \examples{
 autoplot(stats::prcomp(iris[-5]))
@@ -63,4 +70,9 @@ d.factanal <- stats::factanal(state.x77, factors = 3, scores = 'regression')
 autoplot(d.factanal)
 autoplot(d.factanal, data = state.x77, colour = 'Income')
 autoplot(d.factanal, label = TRUE, loadings = TRUE, loadings.label = TRUE)
+
+if (requireNamespace('MASS', quietly = TRUE)) {
+  fit <- MASS::lda(Species ~ ., data = iris)
+  autoplot(fit, data = iris, colour = 'Species', loadings = TRUE)
+}
 }

@@ -223,16 +223,55 @@ fortify.lfda <- function(model, data = NULL, ...) {
   post_fortify(d)
 }
 
+#' Fortify a linear discriminant analysis model
+#'
+#' @param model Model returned by \code{MASS::lda()}.
+#' @param data Data frame to project onto the linear discriminants, or a matrix
+#'   for a model fitted through the matrix interface. When omitted,
+#'   \code{predict()} looks up the training data in the model call. Supply
+#'   \code{data} if the training data are no longer available.
+#' @param ... Other arguments passed to methods.
+#' @return A data frame containing the discriminant scores and any supplied data.
+#' @examples
+#' if (requireNamespace('MASS', quietly = TRUE)) {
+#'   fit <- MASS::lda(Species ~ ., data = iris)
+#'   fortify(fit)
+#'   fortify(fit, data = iris)
+#' }
+#' @export
+fortify.lda <- function(model, data = NULL, ...) {
+  fortify_lda(model, data, parent.frame())
+}
+
+fortify_lda <- function(model, data, caller) {
+  if (!requireNamespace('MASS', quietly = TRUE)) {
+    stop("Package 'MASS' is required to fortify an LDA model", call. = FALSE)
+  }
+
+  if (is.null(data)) {
+    # MASS looks up training data for matrix fits in the calling environment.
+    predict.call <- as.call(list(quote(stats::predict), model))
+    return(post_fortify(as.data.frame(eval(predict.call, envir = caller)$x)))
+  }
+
+  scores <- as.data.frame(stats::predict(model, newdata = data)$x)
+  post_fortify(cbind_wraps(scores, as.data.frame(data)))
+}
+
 #' Autoplot PCA-likes
 #'
 #' @param object PCA-like instance
-#' @param data Joined to fitting result if provided.
+#' @param data Joined to fitting result if provided. For an \code{lda} model,
+#'   passed to \code{\link{fortify.lda}} to project the observations onto the discriminants.
 #' @param scale scaling parameter, disabled by 0
-#' @param x principal component number used in x axis
-#' @param y principal component number used in y axis
+#' @param x component number used in the x axis
+#' @param y component number used in the y axis. For an \code{lda} model with
+#'   one discriminant, omitting \code{y} draws the points on a horizontal line.
 #' @param variance_percentage show the variance explained by the principal component?
+#' @details For an \code{lda} model, the axes show unscaled discriminant scores
+#'   without percentages. Optional loading arrows show discriminant coefficients.
 #' @param ... other arguments passed to [ggbiplot()]
-#' @aliases autoplot.prcomp autoplot.princomp autoplot.factanal
+#' @aliases autoplot.prcomp autoplot.princomp autoplot.factanal autoplot.lda
 #' @examples
 #' autoplot(stats::prcomp(iris[-5]))
 #' autoplot(stats::prcomp(iris[-5]), data = iris)
@@ -261,13 +300,24 @@ fortify.lfda <- function(model, data = NULL, ...) {
 #' autoplot(d.factanal)
 #' autoplot(d.factanal, data = state.x77, colour = 'Income')
 #' autoplot(d.factanal, label = TRUE, loadings = TRUE, loadings.label = TRUE)
+#'
+#' if (requireNamespace('MASS', quietly = TRUE)) {
+#'   fit <- MASS::lda(Species ~ ., data = iris)
+#'   autoplot(fit, data = iris, colour = 'Species', loadings = TRUE)
+#' }
 #' @export
 autoplot.pca_common <- function(object, data = NULL,
                                 scale = 1.0, x = 1, y = 2,
                                 variance_percentage = TRUE, ...) {
 
-  plot.data <- ggplot2::fortify(object, data = data)
+  is.lda <- is_derived_from(object, 'lda')
+  plot.data <- if (is.lda) {
+    fortify_lda(object, data, parent.frame())
+  } else {
+    ggplot2::fortify(object, data = data)
+  }
   plot.data$rownames <- rownames(plot.data)
+  single.discriminant <- FALSE
 
   if (is_derived_from(object, 'prcomp')) {
 
@@ -304,6 +354,29 @@ autoplot.pca_common <- function(object, data = NULL,
     scale <- 0
     loadings.column <- 'loadings'
 
+  } else if (is.lda) {
+    components <- colnames(object$scaling)
+    single.discriminant <- length(components) == 1L && missing(y)
+    axes <- c(x, if (!single.discriminant) y)
+    if (length(x) != 1L || (!single.discriminant && length(y) != 1L) ||
+        !is.numeric(axes) || !all(axes %in% seq_along(components)) ||
+        anyDuplicated(axes)) {
+      stop('Select distinct linear discriminants available in the LDA model')
+    }
+
+    x.column <- components[x]
+    if (single.discriminant) {
+      y.column <- utils::tail(make.unique(c(names(plot.data), 'baseline')), 1L)
+      plot.data[[y.column]] <- 0
+      PC <- c(x.column, '')
+    } else {
+      y.column <- components[y]
+      PC <- c(x.column, y.column)
+    }
+    ve <- NULL
+    scale <- 0
+    loadings.column <- 'scaling'
+
   } else if (is_derived_from(object, 'lfda')) {
 
     ve <- NULL
@@ -328,7 +401,10 @@ autoplot.pca_common <- function(object, data = NULL,
   plot.data <- plot.data[, plot.columns]
 
   if (!is.null(loadings.column)) {
-    loadings.data <-as.data.frame(object[[loadings.column]][, ])
+    loadings.data <- as.data.frame(object[[loadings.column]][, , drop = FALSE])
+    if (single.discriminant) {
+      loadings.data[[y.column]] <- 0
+    }
     loadings.data$rownames <- rownames(loadings.data)
 
     loadings.columns <- unique(c(x.column, y.column, colnames(loadings.data)))
@@ -365,6 +441,9 @@ autoplot.factanal <- autoplot.pca_common
 
 #' @export
 autoplot.lfda <- autoplot.pca_common
+
+#' @export
+autoplot.lda <- autoplot.pca_common
 
 #' Convert \code{stats::dist} to \code{data.frame}
 #'

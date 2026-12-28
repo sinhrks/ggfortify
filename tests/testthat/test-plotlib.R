@@ -233,3 +233,12 @@ test_that('Check autoplot works for list of ggpmultilot', {
   p <- autoplot(plots$plots)
   expect_true(inherits(p, 'ggmultiplot'))
 })
+
+test_that('ggbiplot can draw loadings with no nonzero finite endpoints', {
+  scores <- data.frame(x = c(-1, 2), y = c(1, 2))
+  loadings <- data.frame(x = c(NA_real_, NA_real_), y = c(0, 0))
+  plot <- ggbiplot(scores, loadings, loadings = TRUE)
+  segments <- ggplot2::ggplot_build(plot)$data[[2L]]
+  expect_equal(segments$xend, c(NA_real_, NA_real_))
+  expect_equal(segments$yend, c(0, 0))
+})
