@@ -20,7 +20,7 @@ data.frame
 Convert \code{glmnet::cv.glmnet} to \code{data.frame}
 }
 \examples{
-if (requireNamespace("survival", quietly = TRUE)) {
+if (requireNamespace("glmnet", quietly = TRUE)) {
   fortify(glmnet::cv.glmnet(data.matrix(Orange[-3]), data.matrix(Orange[3])))
 }
 }
