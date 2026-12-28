@@ -369,23 +369,55 @@ get.layout <- function(nplots, ncol, nrow) {
   t(matrix(1:(ncol * nrow), ncol = nrow, nrow = ncol))
 }
 
+print_with_shared_legend <- function(plots, layout, source) {
+  if (!is.numeric(source) || length(source) != 1L || is.na(source) ||
+      source < 1L || source > length(plots) || source != floor(source)) {
+    stop('shared.legend must be a valid plot index', call. = FALSE)
+  }
+
+  panel <- ggplotGrob(plots[[source]] + theme(legend.position = 'right'))
+  guides <- panel$grobs[panel$layout$name %in% c('guide-box-right', 'guide-box')]
+  if (!length(guides) || inherits(guides[[1L]], 'zeroGrob')) {
+    stop('The shared.legend plot has no legend', call. = FALSE)
+  }
+  legend <- guides[[1L]]
+
+  plots <- lapply(plots, function(plot) plot + theme(legend.position = 'none'))
+  layout[layout > length(plots)] <- NA_integer_
+  widths <- grid::unit.c(grid::unit(rep(1, ncol(layout)), 'null'),
+                         sum(legend$widths))
+  gridExtra::grid.arrange(grobs = c(plots, list(legend)),
+                          layout_matrix = cbind(layout, length(plots) + 1L),
+                          widths = widths)
+}
+
 #' Generic print function for \code{ggmultiplot}
 #'
 #' @param x \code{ggmultiplot}
-#' @return NULL
+#' @param shared.legend Index of the plot that supplies a shared right-hand
+#'   legend. Use this when the plots use the same scales. The default
+#'   \code{NULL} keeps each plot's own legend.
+#' @param ... Additional arguments, currently unused.
+#' @return The arranged grob, invisibly.
 #'
+#' @aliases print,ggmultiplot-method
+#' @method print ggmultiplot
+#' @export
 #' @importFrom gridExtra grid.arrange
-setMethod('print', 'ggmultiplot',
-  function(x) {
-    layout <- get.layout(length(x@plots), x@ncol, x@nrow)
+print.ggmultiplot <- function(x, shared.legend = NULL, ...) {
+  layout <- get.layout(length(x@plots), x@ncol, x@nrow)
+  if (is.null(shared.legend)) {
     args <- c(x@plots, list(ncol = ncol(layout), nrow = nrow(layout)))
     grob <- do.call(gridExtra::grid.arrange, args)
-    if ('set_last_plot' %in% getNamespaceExports('ggplot2')) {
-      # Older ggsave() methods inspect the plot's theme via `$`.
-      getExportedValue('ggplot2', 'set_last_plot')(grob)
-    }
-    invisible(grob)
-})
+  } else {
+    grob <- print_with_shared_legend(x@plots, layout, shared.legend)
+  }
+  if ('set_last_plot' %in% getNamespaceExports('ggplot2')) {
+    # Older ggsave() methods inspect the plot's theme via `$`.
+    getExportedValue('ggplot2', 'set_last_plot')(grob)
+  }
+  invisible(grob)
+}
 
 #' Generic show function for \code{ggmultiplot}
 #'

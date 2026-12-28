@@ -94,6 +94,41 @@ test_that('Check ggmultiplot extraction', {
   expect_error(temp(p), 'Unable to set type, unsupported type')
 })
 
+test_that('ggmultiplot can print one shared legend', {
+  model <- lm(Petal.Width ~ Petal.Length, data = iris)
+  plots <- autoplot(model, data = iris, colour = 'Species')
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+
+  visible_guides <- function(grob) {
+    guides <- grob$grobs[grepl('^guide-box($|-)', grob$layout$name)]
+    sum(!vapply(guides, inherits, logical(1L), 'zeroGrob'))
+  }
+  original <- print(plots)
+  expect_equal(vapply(original$grobs, visible_guides, integer(1L)), rep(1L, 4L))
+
+  shared <- base::print(plots, shared.legend = 2L)
+  expect_length(shared$grobs, 5L)
+  expect_equal(vapply(shared$grobs[1:4], visible_guides, integer(1L)), rep(0L, 4L))
+  expect_equal(shared$layout$t[5L], 1L)
+  expect_equal(shared$layout$b[5L], 2L)
+  expect_equal(shared$layout$l[5L], 3L)
+  if ('set_last_plot' %in% getNamespaceExports('ggplot2')) {
+    expect_identical(ggplot2::last_plot(), shared)
+  }
+
+  partial <- print(plots[1:3], shared.legend = 1L)
+  expect_length(partial$grobs, 4L)
+  expect_equal(partial$layout$t[4L], 1L)
+  expect_equal(partial$layout$b[4L], 2L)
+  expect_equal(partial$layout$l[4L], 3L)
+
+  expect_error(print(plots, shared.legend = 0L), 'valid plot index')
+  expect_error(print(plots, shared.legend = 1.5), 'valid plot index')
+  plots[[1L]] <- ggplot(iris, aes(Petal.Length, Petal.Width)) + geom_point()
+  expect_error(print(plots, shared.legend = 1L), 'has no legend')
+})
+
 test_that('Check ggmultiplot multiple instances', {
   skip_on_cran()
   skip_on_travis()

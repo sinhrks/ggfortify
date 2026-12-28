@@ -68,6 +68,15 @@ autoplot(lm(Petal.Width ~ Petal.Length, data = iris), data = iris,
          colour = 'Species', label.size = 3)
 ```
 
+## Sharing a legend across diagnostic plots
+
+Diagnostic plots that use the same scales can share one legend. Pass the index of the plot whose legend you want to display.
+
+```{r shared-legend, eval=FALSE}
+model <- lm(Petal.Width ~ Petal.Length, data = iris)
+diagnostics <- autoplot(model, data = iris, colour = 'Species')
+print(diagnostics, shared.legend = 1L)
+```
 
 # Plotting ``{glmnet}``
 
