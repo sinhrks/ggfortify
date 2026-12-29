@@ -61,7 +61,7 @@ Suggests:
     ROCR,
     sp,
     strucchange,
-    survival,
+    survival (>= 3.2-3),
     timeSeries,
     tseries,
     vars,
